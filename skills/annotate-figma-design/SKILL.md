@@ -47,7 +47,7 @@ Figma 프레임을 PNG로 내보내고, 바뀐 부분에 빨간 사각형과 라
 
    어긋나면 spec.json의 표시 종류나 노드를 고쳐 4번부터 다시 한다. 스크립트를 고치지 않는다.
 
-6. **전달한다.** PNG 절대 경로를 별도 라인에 출력하고, 프레임마다 Figma 링크(`https://www.figma.com/design/<fileKey>/?node-id=<id>`)를 함께 적는다. PR에 넣는다면 호출한 쪽이 `upload-pr-image`로 URL을 받아 `<img width="720" src="...">`로 넣는다.
+6. **전달한다.** PNG 절대 경로를 별도 라인에 출력하고, 프레임마다 Figma 링크(`https://www.figma.com/design/<fileKey>/?node-id=<id>`)를 함께 적는다. PR에 넣는다면 호출한 쪽이 `upload-pr-image`로 URL을 받아 `<img width="{280 × 프레임 수}" src="...">`로 넣는다.
 
 ## Common Mistakes
 
