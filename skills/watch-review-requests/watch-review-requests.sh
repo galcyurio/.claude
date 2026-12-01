@@ -75,7 +75,10 @@ fetch_requests() {
   gh api -X GET search/issues \
     -f q="org:$ORG is:pr is:open draft:false archived:false user-review-requested:@me" \
     -f per_page=100 \
-    --jq '.items[] | [(.repository_url | sub(".*/repos/"; "")), (.number|tostring), .html_url, .title] | @tsv'
+    --jq '.items[]
+      | select((.title | test("^release [0-9]"; "i")) | not)
+      | select((.title | test("피처 레퍼런스 문서\\s*$")) | not)
+      | [(.repository_url | sub(".*/repos/"; "")), (.number|tostring), .html_url, .title] | @tsv'
 }
 
 # 손으로 리뷰를 시작해 초안만 남겨 둔 PR 에 세션을 또 띄우지 않으려고 본다
