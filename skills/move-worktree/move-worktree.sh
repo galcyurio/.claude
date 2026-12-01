@@ -63,7 +63,7 @@ dirty_summary() {
 }
 
 is_base_branch() {
-  case "$1" in develop|develop-*|feature-base/*|release/*|main|master) return 0 ;; esac
+  case "$1" in develop|develop-*|feature-base/*|release/*|main|main-*|master|master-*) return 0 ;; esac
   return 1
 }
 
