@@ -41,7 +41,9 @@ chat_state() {
 
 misses=0
 while kill -0 "$DIFIT_PID" 2>/dev/null; do
-  kill -0 "$CLAUDE_PID" 2>/dev/null || break
+  # Orca 봇 Chat은 턴마다 claude 프로세스를 새로 띄우고(--resume) 턴이 끝나면 내린다(2026-11-30 실측).
+  # 그래서 Chat에서는 claude pid로 판단하지 않고 열린 탭 목록만 본다.
+  [ "$watch_chat" = 1 ] || kill -0 "$CLAUDE_PID" 2>/dev/null || break
   if [ "$watch_chat" = 1 ]; then
     chat_state
     case $? in
