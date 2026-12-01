@@ -2,6 +2,7 @@
 # start-feature.sh
 # 에픽의 feature-base 브랜치를 만들어 원격에 올리고, 그 브랜치를 물 base worktree와
 # 하위 작업용 worktree를 준비한다. 에픽은 같은 디렉토리의 create-epic.mjs가 만든다(SKILL.md 참고).
+# 마지막으로 base worktree에 "Orchestrator" 탭을 띄워, 피처를 파악하는 오케스트레이터 세션을 연다.
 #
 # 사용법: start-feature.sh <base-branch> [옵션]
 #   <base-branch>   feature-base/HDA-xxxx-slug 형태의 전체 이름
@@ -193,11 +194,11 @@ epic_key="$(printf '%s' "$base_branch" | sed -E 's|^feature-base/([A-Za-z]+-([0-
 [ "$epic_key" != "$base_branch" ] || die "base 브랜치에서 이슈 키를 찾지 못했습니다: $base_branch"
 
 
-info "[1/3] develop 최신화 후 base 브랜치 생성: $base_branch"
+info "[1/4] develop 최신화 후 base 브랜치 생성: $base_branch"
 create_base_branch "$main_repo"
 for r in ${with_repos[@]+"${with_repos[@]}"}; do create_base_branch "$r"; done
 
-info "[2/3] base worktree 생성"
+info "[2/4] base worktree 생성"
 base_path="$(next_worktree_path "$main_repo" "$epic_key")"
 info "  $base_path  ($base_branch)"
 if [ "$opt_dry_run" = 0 ]; then
@@ -221,7 +222,25 @@ if [ "$opt_dry_run" = 0 ]; then
     || info "  orca에 Jira 링크를 붙이지 못했습니다. 직접 실행해 주세요: orca reference add $epic_key --worktree path:$base_path"
 fi
 
-info "[3/3] 하위 worktree 생성 (저장소마다 ${children}개, 부모: $base_path)"
+info "[3/4] 하위 worktree 생성 (저장소마다 ${children}개, 부모: $base_path)"
 create_children "$main_repo" "$base_path" 0
 # 다른 앱 저장소에는 base worktree가 없으므로 접미사 없는 자리를 비워 두고 -2부터 쓴다.
 for r in ${with_repos[@]+"${with_repos[@]}"}; do create_children "$r" "$base_path" 1; done
+
+# 오케스트레이터 세션을 base worktree에 띄운다. 이 세션은 에픽 전체를 지휘하며 하위 자리로
+# 옮기지 않는다(start-worktree가 이 자리에서 불리면 새 세션을 띄우는 이유와 같다).
+# 첫 프롬프트로 피처 파악을 시킨다. 이슈 생성·코드 변경은 사용자 지시를 받은 뒤에 한다.
+info "[4/4] 오케스트레이터 세션 기동: $base_path (탭: Orchestrator)"
+with_labels=""
+for r in ${with_repos[@]+"${with_repos[@]}"}; do with_labels="$with_labels $(app_label "$(basename "$r")")"; done
+orch_prompt="에픽 $epic_key${opt_display_name:+ $opt_display_name}의 오케스트레이터 세션이다. 이 자리($base_path)는 $base_branch 를 물고 있고, 이끄는 앱은 $(app_label "$(basename "$main_repo")")${with_labels:+, 함께 진행하는 앱은$with_labels}이다. 하위 이슈 작업은 하위 worktree에서 새 세션으로 진행하므로 이 세션은 이 자리를 떠나지 않는다. 먼저 에픽 $epic_key 의 Jira 본문·댓글·웹 링크와 거기 연결된 기획서(Notion)·디자인(Figma)·Slack 스레드를 모아 피처를 파악하고, 목적·범위·앱별로 필요한 클라이언트 작업·미결 질문을 짧게 보고한다. 이슈 생성과 코드 변경은 하지 않고 다음 지시를 기다린다."
+if [ "$opt_dry_run" = 1 ]; then
+  info "  [dry-run] 실제로는 base worktree에 Orchestrator 탭을 띄워 claude를 피처 파악 프롬프트와 함께 실행합니다."
+else
+  # 프롬프트에 작은따옴표가 섞여도 깨지지 않게 작은따옴표로 감싸고 안의 것은 '\'' 로 끊는다.
+  sq="'" esc="'\\''"
+  quoted="'${orch_prompt//$sq/$esc}'"
+  "$ORCA" terminal create --worktree "id:$base_wt_id" --title "Orchestrator" \
+    --command "claude $quoted" --json > /dev/null \
+    || info "  Orchestrator 탭을 띄우지 못했습니다. base worktree에서 직접 세션을 여세요: $base_path"
+fi

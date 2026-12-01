@@ -82,7 +82,7 @@ allowed-tools: Bash, AskUserQuestion, mcp__claude_ai_Atlassian_MCP__getJiraIssue
 
    `--display-name`에는 에픽 최종 제목을 대괄호 prefix까지 그대로 넘긴다. base worktree의 orca 카드 이름이 이 제목이 된다.
 
-10. **결과를 보고한다.** 에픽 링크(여러 개면 모두), 브랜치, 만들어진 worktree 경로를 부모 관계가 보이는 트리로 나열한다.
+10. **결과를 보고한다.** 에픽 링크(여러 개면 모두), 브랜치, 만들어진 worktree 경로를 부모 관계가 보이는 트리로 나열하고, base worktree에 `Orchestrator` 탭이 열려 피처 파악을 시작했다고 알린다. 피처 파악과 이후 지휘는 그 탭의 세션이 맡으므로, 이 세션에서 피처 파악을 이어서 하지 않는다.
 
 ## 실패했을 때
 
@@ -95,6 +95,7 @@ allowed-tools: Bash, AskUserQuestion, mcp__claude_ai_Atlassian_MCP__getJiraIssue
 3. `git worktree add`로 메인 옆 `<repo>-<에픽키>` 자리에 base worktree를 만들고, orca 카드 이름을 에픽 제목으로 바꾼다.
 4. 하위 worktree를 `<repo>-<에픽키>-<N>` 자리에 만들어 upstream을 걸고, base worktree를 부모로 연결한다. 카드 이름은 `고객 2`, `딜러 3`처럼 `<앱> <번호>`로 둔다.
 5. `--with` 저장소에는 base worktree를 만들지 않는다. 하위 worktree만 `<repo>-<에픽키>-2`부터 만들어, 실행한 저장소의 base worktree를 부모로 직접 연결한다. 대화는 그 base worktree 하나가 이끌고, 라이브러리 작업도 그 저장소의 `prnd-library` 서브모듈에서 한다.
+6. 마지막으로 base worktree에 `Orchestrator` 탭을 띄워 claude 세션을 연다. 첫 프롬프트는 에픽의 Jira·기획서·디자인·Slack을 모아 목적·범위·앱별 작업·미결 질문을 보고하게 하고, 이슈 생성과 코드 변경은 지시를 기다리게 한다. 이 세션은 에픽 전체를 지휘하는 오케스트레이터라 하위 자리로 옮기지 않는다. 하위 이슈는 `start-worktree`가 하위 자리에 새 세션을 띄워 넘긴다.
 
 ```
 heydealer-android-HDA-xxxx   (오케스트레이터, 카드 이름: 에픽 제목)
