@@ -142,7 +142,7 @@ quote() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
 dispatch_bot() {  # $1 묶음키, $2 공백으로 이은 url. 성공하면 0
   local key=$1 urls=$2 title body kind col chat out
   title="🔍 리뷰 · ${key#*/}"
-  body="Skill 도구로 review-by-agents 스킬을 인자 '$urls' 로 실행하세요. 레포 클론은 이 폴더 바로 아래 레포 이름의 링크에 있습니다. 스킬 절차를 그대로 따르고, GitHub 에는 아무것도 남기지 마세요. 끝나면 스킬의 최종 보고를 그대로 답하세요."
+  body="Skill 도구로 review-by-agents 스킬을 인자 '$urls' 로 실행하세요. 레포 클론은 이 폴더 바로 아래 레포 이름의 링크에 있습니다. 스킬 절차를 그대로 따르고, GitHub 에는 아무것도 남기지 마세요. 끝나면 스킬의 최종 보고를 그대로 답하고, 그 맨 아래에 리뷰한 PR 링크를 PR마다 한 줄씩 덧붙이세요(형식: PR: <URL>)."
   IFS=$'\t' read -r col chat <<< "$(session_of "$key")"
   if [ "$col" = chat ] && [ -n "$chat" ] && orca orchestration send --to "bot:$BOT" --chat "$chat" --type handoff \
       --subject "$title" --body "$body" >/dev/null 2>&1; then
