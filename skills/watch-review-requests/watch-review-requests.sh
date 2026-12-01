@@ -4,13 +4,19 @@
 #
 #   watch-review-requests                  1분 간격으로 모니터링
 #   watch-review-requests --interval 300   간격(초) 지정
+#   watch-review-requests --once           한 번만 확인하고 끝낸다. 모니터가 떠 있으면 모니터에 맡기고 바로 끝낸다
+#   watch-review-requests --bot <이름>     터미널 탭 대신 그 Orca 봇의 Chat 에서 리뷰한다. 묶음마다 Chat 하나를 이어 쓴다
 set -uo pipefail
 
 INTERVAL=60
+ONCE=0
+BOT=${WATCH_REVIEW_REQUESTS_BOT:-}
 while [ $# -gt 0 ]; do
   case $1 in
     --interval) INTERVAL=$2; shift 2 ;;
-    -h|--help) sed -n 2,6p "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --once) ONCE=1; shift ;;
+    --bot) BOT=$2; shift 2 ;;
+    -h|--help) sed -n 2,8p "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "알 수 없는 옵션: $1" >&2; exit 1 ;;
   esac
 done
@@ -33,13 +39,14 @@ LOCK=$STATE/lock
 if ! mkdir "$LOCK" 2>/dev/null; then
   pid=$(cat "$LOCK/pid" 2>/dev/null)
   if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+    [ "$ONCE" = 1 ] && { echo "이미 실행 중 (pid $pid). 그쪽에서 확인한다"; exit 0; }
     echo "이미 실행 중 (pid $pid)" >&2; exit 1
   fi
   rm -rf "$LOCK"; mkdir "$LOCK"
 fi
 echo $$ > "$LOCK/pid"
 rename_tab() {
-  [ -n "${ORCA_TERMINAL_HANDLE:-}" ] || return 0
+  [ "$ONCE" = 0 ] && [ -n "${ORCA_TERMINAL_HANDLE:-}" ] || return 0
   orca terminal rename --terminal "$ORCA_TERMINAL_HANDLE" ${1:+--title "$1"} --json >/dev/null 2>&1 || true
 }
 trap 'rm -rf "$LOCK"; echo; log "종료"; exit 0' INT TERM
@@ -60,6 +67,7 @@ if [ -z "$WORKTREE_SELECTOR" ] && [ -n "${ORCA_TERMINAL_HANDLE:-}" ]; then
   wid=$(orca terminal show --terminal "$ORCA_TERMINAL_HANDLE" --json 2>/dev/null | jq -r '.. | .worktreeId? // empty' | head -1)
   [ -n "$wid" ] && WORKTREE_SELECTOR="id:$wid"
 fi
+[ -n "$BOT" ] && WORKTREE_SELECTOR="bot:$BOT"
 [ -n "$WORKTREE_SELECTOR" ] || { echo "Orca 터미널 안에서 실행하거나 WATCH_REVIEW_REQUESTS_WORKTREE 를 지정" >&2; exit 1; }
 
 # 개인으로 지정된 요청만. 팀 단위 요청은 user-review-requested 에 걸리지 않는다
@@ -104,8 +112,28 @@ quote() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
 # claude --resume 은 처음 띄운 폴더에서만 대화를 찾으므로, 묶음키마다 폴더가 바뀌지 않아야 한다
 # 이미 세션이 있는 묶음이면 그 세션 탭에 보내고, 탭이 닫혔으면 같은 claude 대화를 이어 새 탭을 연다
 # $1 묶음키(Jira 키 또는 repo#n), $2 공백으로 이은 url. 성공하면 0
+# 봇 Chat 으로 보낼 때. 봇 Chat 의 작업 폴더는 봇 홈이므로, 봇 홈 아래에 ~/dev 레포 클론 링크가 있어야 리뷰가 주변 코드를 읽는다
+# 묶음마다 Chat 하나를 쓴다. 기록된 Chat 에 보내지 못하면(닫혔으면) 새 Chat 을 연다. sessions 줄은 "묶음키<TAB>chat<TAB>Chat id"
+dispatch_bot() {  # $1 묶음키, $2 공백으로 이은 url. 성공하면 0
+  local key=$1 urls=$2 title body kind col chat out
+  title="🔍 리뷰 · ${key#*/}"
+  body="Skill 도구로 review-by-agents 스킬을 인자 '$urls' 로 실행하세요. 레포 클론은 이 폴더 바로 아래 레포 이름의 링크에 있습니다. 스킬 절차를 그대로 따르고, GitHub 에는 아무것도 남기지 마세요. 끝나면 스킬의 최종 보고를 그대로 답하세요."
+  IFS=$'\t' read -r col chat <<< "$(session_of "$key")"
+  if [ "$col" = chat ] && [ -n "$chat" ] && orca orchestration send --to "bot:$BOT" --chat "$chat" --type handoff \
+      --subject "$title" --body "$body" >/dev/null 2>&1; then
+    log "  $key → 기존 Chat $urls"; return 0
+  fi
+  out=$(orca orchestration send --to "bot:$BOT" --chat new --type handoff --subject "$title" --body "$body" --json 2>&1) \
+    || { DEFER_REASON="봇 Chat 열기 실패"; log "  $key 봇 Chat 열기 실패: $(printf '%s' "$out" | head -1)"; return 1; }
+  chat=$(printf '%s' "$out" | grep -oE '"chat(Id)?"[^"]*"(chat:)?[0-9a-f-]{36}' | grep -oE '[0-9a-f-]{36}' | head -1)
+  [ -n "$chat" ] || chat=$(orca bot chats --bot "$BOT" 2>/dev/null | awk -v t="\"$title\"" 'index($0, t) {print $1; exit}' | sed 's/^chat://')
+  set_session "$key" chat "${chat:--}"
+  log "  $key → 새 Chat ${chat:-?} $urls"
+}
+
 dispatch() {
   local key=$1 urls=$2 prompt pty sid live handle last now repo dir claude_args kind
+  [ -z "$BOT" ] || { dispatch_bot "$key" "$urls"; return; }
   prompt="/review-by-agents $urls"
   case $key in
     */*) repo=${key%#*}; dir=$WORKSPACE/${repo#*/}
@@ -240,6 +268,15 @@ render() {
   fi
   printf '\n  %sEnter 바로 확인 · Ctrl+C 종료%s\n' "$C_DIM" "$C_RESET"
 }
+
+# 한 번만 확인할 때는 화면을 그리지 않고, 이번 확인에서 남긴 기록만 출력한다
+if [ "$ONCE" = 1 ]; then
+  from=$(( $(wc -l < "$LOG" 2>/dev/null || echo 0) + 1 ))
+  log "한 번 확인 · 세션 위치 $WORKTREE_SELECTOR"
+  check
+  tail -n +"$from" "$LOG"
+  exit 0
+fi
 
 rename_tab "$TAB_TITLE"
 [ -t 1 ] && printf '\e[?25l'   # 대시보드라 입력 커서를 숨긴다. 끝날 때 되돌린다
