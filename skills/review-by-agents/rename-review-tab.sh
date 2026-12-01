@@ -12,7 +12,15 @@ set -uo pipefail
 
 ORCA="${ORCA_CLI_COMMAND:-orca}"
 [ $# -ge 2 ] || exit 0
-[ -n "${ORCA_TERMINAL_HANDLE:-}" ] && command -v "$ORCA" >/dev/null 2>&1 || exit 0
+command -v "$ORCA" >/dev/null 2>&1 || exit 0
+# 터미널 탭이면 터미널 핸들로, Orca 봇 Chat(structured session)이면 그 Chat 의 세션 id 로 이름을 바꾼다
+if [ -n "${ORCA_TERMINAL_HANDLE:-}" ]; then
+  rename() { "$ORCA" terminal rename --terminal "$ORCA_TERMINAL_HANDLE" --title "$1" --json; }
+elif [ "${ORCA_STRUCTURED_SESSION:-}" = 1 ] && [ -n "${ORCA_AGENT_SESSION_ID:-}" ]; then
+  rename() { "$ORCA" chat rename --session "$ORCA_AGENT_SESSION_ID" --name "$1" --json; }
+else
+  exit 0
+fi
 
 desc=$1 title=$2
 rest=$(( $# / 2 - 1 ))
@@ -24,6 +32,6 @@ short=$(printf '%s' "$title" | sed -E 's/^[[:space:]]*[A-Z][A-Z0-9]+-[0-9]+[[:sp
 if [ -n "$key" ]; then label="$key $short"; else label="$desc $short"; fi
 [ "$rest" -gt 0 ] && label="$label 외 ${rest}개"
 
-"$ORCA" terminal rename --terminal "$ORCA_TERMINAL_HANDLE" --title "🔍 리뷰 · $label" --json >/dev/null 2>&1 \
+rename "🔍 리뷰 · $label" >/dev/null 2>&1 \
   && echo "[완료] 탭 제목: 🔍 리뷰 · $label" >&2
 exit 0
