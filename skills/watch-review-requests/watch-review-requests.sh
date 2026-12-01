@@ -25,6 +25,7 @@ ORG=PRNDcompany
 WORKSPACE=~/dev
 STATE=~/.claude/state/watch-review-requests
 DISPATCHED=$STATE/dispatched   # 세션에 보낸 PR. 줄마다 "repo#n"
+DISPATCHED_AT=$STATE/dispatched_at   # 보낸 시각. 줄마다 "repo#n<TAB>epoch초". 재요청 판단에 쓴다
 SESSIONS=$STATE/sessions       # 묶음 → 리뷰 세션. 줄마다 "묶음키<TAB>ptyId<TAB>claude 세션 id". 묶음키는 Jira 키, 없으면 repo#n
 LOG=$STATE/watch.log
 DEFERRED=$STATE/deferred       # 이번 확인에서 못 보낸 PR 과 사유. 줄마다 "repo#n<TAB>사유"
@@ -33,7 +34,7 @@ TAB_TITLE="📡 리뷰 모니터"
 BUSY_MS=30000
 
 mkdir -p "$STATE"
-touch "$DISPATCHED" "$SESSIONS" "$DEFERRED"
+touch "$DISPATCHED" "$DISPATCHED_AT" "$SESSIONS" "$DEFERRED"
 
 LOCK=$STATE/lock
 if ! mkdir "$LOCK" 2>/dev/null; then
@@ -87,6 +88,27 @@ has_my_pending_review() {  # $1 repo, $2 number
   n=$(gh api "repos/$1/pulls/$2/reviews" --paginate \
     --jq "[.[] | select(.user.login == \"$ME\" and .state == \"PENDING\")] | length" 2>/dev/null)
   [ "${n:-0}" -gt 0 ] 2>/dev/null
+}
+
+# 보낸 PR 을 기록한다. 보낸 시각은 재요청 판단에 쓴다
+mark_dispatched() {  # $1.. repo#n
+  local id now; now=$(date +%s)
+  for id in "$@"; do
+    echo "$id" >> "$DISPATCHED"
+    { awk -F'\t' -v k="$id" '$1!=k' "$DISPATCHED_AT"; printf '%s\t%s\n' "$id" "$now"; } > "$DISPATCHED_AT.tmp"
+    mv "$DISPATCHED_AT.tmp" "$DISPATCHED_AT"
+  done
+}
+
+# 보낸 뒤에 내가 리뷰를 제출했는데 요청이 다시 와 있으면 재요청이다.
+# 리뷰 제출은 자동화를 깨우지 않아서, 제출과 재요청 사이에 확인이 한 번도 없으면 목록에서 빠진 것을 보지 못한다
+rerequested_after_review() {  # $1 repo, $2 number
+  local at last
+  at=$(awk -F'\t' -v k="$1#$2" '$1==k {print $2}' "$DISPATCHED_AT" | tail -1)
+  last=$(gh api "repos/$1/pulls/$2/reviews" --paginate \
+    --jq "[.[] | select(.user.login == \"$ME\" and .state != \"PENDING\" and .submitted_at != null) | .submitted_at | fromdateiso8601] | max // 0" 2>/dev/null \
+    | sort -n | tail -1)
+  [ "${last:-0}" -gt "${at:-0}" ] 2>/dev/null
 }
 
 ticket_of() {  # $1 title, $2 fallback
@@ -189,13 +211,18 @@ check() {
   local gone; gone=$(sort -u "$DISPATCHED" | comm -23 - "$STATE/current")
   [ -z "$gone" ] || printf '%s\n' "$gone" | while read -r id; do log "  $id 요청 해제 (리뷰 제출 또는 요청 취소)"; done
   sort -u "$DISPATCHED" | comm -12 - "$STATE/current" > "$DISPATCHED.tmp"; mv "$DISPATCHED.tmp" "$DISPATCHED"
+  awk -F'\t' 'NR==FNR {keep[$1]=1; next} keep[$1]' "$DISPATCHED" "$DISPATCHED_AT" > "$DISPATCHED_AT.tmp"; mv "$DISPATCHED_AT.tmp" "$DISPATCHED_AT"
 
   # 아직 안 보낸 요청. 줄마다 "묶음키<TAB>repo#n<TAB>url"
   local pending; pending=$(printf '%s\n' "$reqs" | while IFS=$'\t' read -r repo n url title; do
     [ -n "$repo" ] || continue
-    grep -qxF "$repo#$n" "$DISPATCHED" && continue
+    if grep -qxF "$repo#$n" "$DISPATCHED"; then
+      rerequested_after_review "$repo" "$n" || continue
+      grep -vxF "$repo#$n" "$DISPATCHED" > "$DISPATCHED.tmp"; mv "$DISPATCHED.tmp" "$DISPATCHED"
+      log "  $repo#$n 리뷰 제출 뒤 재요청이라 다시 보냄"
+    fi
     if has_my_pending_review "$repo" "$n"; then
-      echo "$repo#$n" >> "$DISPATCHED"; log "  $repo#$n 내 pending review 가 있어 리뷰 중으로 넘김"; continue
+      mark_dispatched "$repo#$n"; log "  $repo#$n 내 pending review 가 있어 리뷰 중으로 넘김"; continue
     fi
     printf '%s\t%s\t%s\n' "$(ticket_of "$title" "$repo#$n")" "$repo#$n" "$url"
   done)
@@ -210,7 +237,7 @@ check() {
       ids=$(printf '%s\n' "$pending" | awk -F'\t' -v k="$key" '$1==k {print $2}')
       DEFER_REASON=""
       if dispatch "$key" "$urls"; then
-        printf '%s\n' "$ids" >> "$DISPATCHED"; sent=$((sent + 1))
+        mark_dispatched $ids; sent=$((sent + 1))
       else
         printf '%s\n' "$ids" | while read -r id; do printf '%s\t%s\n' "$id" "$DEFER_REASON"; done >> "$DEFERRED"
       fi
