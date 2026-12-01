@@ -310,10 +310,15 @@ tab_title="$issue_key${opt_summary:+ $opt_summary}"
 # 오케스트레이터다. 이 세션을 하위 자리로 옮기면 에픽의 지휘 세션이 사라지므로(2026-11-19
 # HDA-23929 착수 때 실제로 옮겨져 되돌렸다) 기본 동작을 "새 세션 열기"로 바꾼다.
 # 새 세션은 대화 이력이 없으므로 인계 내용이 없으면 자리를 만들기 전에 멈춘다.
+#
+# 슬롯 계열을 쓰는 에픽(풀 base가 develop)은 계열의 기준 자리(develop-<계열>)가 상위 자리다.
+# 2026-11-30 HDA-23915 착수 때 develop-HDA-23524 자리의 오케스트레이터가 이 판정에서 빠져
+# 하위 자리로 옮겨졌다.
 orchestrator=0
 caller_branch="$(git symbolic-ref --quiet --short HEAD 2>/dev/null || true)"
 case "$pool_ref" in
   feature-base/*) [ "$caller_branch" = "$pool_ref" ] && orchestrator=1 ;;
+  *) [ -n "$slot_name" ] && [ "$caller_branch" = "$pool_ref-$slot_name" ] && orchestrator=1 ;;
 esac
 if [ "$orchestrator" = 1 ] && [ "$opt_move" = 0 ] && [ "$opt_no_move" = 0 ] && [ -z "$opt_handoff" ]; then
   die "오케스트레이터 자리($caller_branch)에서 불렸습니다. 이 세션은 옮기지 않고 새 세션을 띄우므로, 새 세션에 넘길 작업 내용을 --handoff 로 주세요. (이 세션째 옮기려면 --move)"
