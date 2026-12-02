@@ -7,7 +7,7 @@ allowed-tools: Bash
 
 ## 역할
 
-머지가 끝난 로컬 작업 브랜치를 삭제하고 현재 worktree를 base 사본으로 되돌린 뒤, 같은 이름의 브랜치로 작업한 다른 저장소의 worktree(여러 앱에 걸친 작업)도 같은 절차로 정리하고, 이 worktree에 쌓인 세션 이력을 메인 저장소로 회수하고, Orca 카드를 Idle(completed)로 넘기고 작업 탭을 닫는다. 현재 브랜치가 이미 base(`develop`·`feature-base/*` 등)면 삭제할 작업 브랜치가 없으므로 **최신화 전용 모드**로 돌아 base를 원격 최신으로 맞추고 세션만 마감한다. 판정과 실행은 전부 스크립트가 한다. 이 스킬이 하는 일은 사용자 발화를 플래그로 옮기고, 스크립트가 중단했을 때 그 이유를 사용자에게 전달하는 것뿐이다.
+머지가 끝난 로컬 작업 브랜치를 삭제하고 현재 worktree를 base 사본으로 되돌린 뒤, 같은 이름의 브랜치로 작업한 다른 저장소의 worktree(여러 앱에 걸친 작업)도 같은 절차로 정리하고, 이 worktree에 쌓인 세션 이력을 메인 저장소로 회수하고, Orca 카드에 붙은 PR 링크를 떼고 카드를 Idle(completed)로 넘기고 작업 탭을 닫는다. 현재 브랜치가 이미 base(`develop`·`feature-base/*` 등)면 삭제할 작업 브랜치가 없으므로 **최신화 전용 모드**로 돌아 base를 원격 최신으로 맞추고 세션만 마감한다. 판정과 실행은 전부 스크립트가 한다. 이 스킬이 하는 일은 사용자 발화를 플래그로 옮기고, 스크립트가 중단했을 때 그 이유를 사용자에게 전달하는 것뿐이다.
 
 사용자 입력: $ARGUMENTS
 
@@ -44,7 +44,7 @@ ${CLAUDE_SKILL_DIR}/release-worktree.sh [<branch>] [플래그]
 6. 이 worktree에 쌓인 세션 이력(`.claude/projects/`)을 메인 저장소로 회수 (`cp -n`, 기존 파일은 덮어쓰지 않음)
 7. `git branch -d` (기본), 남은 머지 브랜치 목록 보고 또는 스윕 삭제. 최신화 전용 모드에서는 삭제를 건너뛴다
 8. **같은 이름의 작업 브랜치를 쓰는 다른 자리도 정리한다.** 한 이슈를 여러 앱에서 같은 브랜치 이름으로 작업했으면(`~/dev` 바로 아래 저장소의 worktree 중 그 브랜치를 체크아웃한 자리) 각 자리에서 이 스크립트를 `--sibling`으로 다시 불러 1~7단계를 똑같이 거친다. `--force`·`--stash`·`--force-delete`·`--sweep`은 그대로 넘기고, `--base`는 저장소마다 달라 넘기지 않는다. 형제 자리의 Orca 카드와 탭은 건드리지 않는다. 한 자리라도 중단하면 탭을 닫지 않고 남겨 결과를 보여 준다
-9. `orca worktree set --workspace-status completed` → `orca terminal close --tab`
+9. Orca가 자리에 붙인 PR 링크를 뗀다(`orca reference remove`) → `orca worktree set --workspace-status completed` → `orca terminal close --tab`. Orca는 탭에 보인 PR을 자리에 자동으로 붙이므로, 떼지 않으면 다음 작업 카드에 이미 머지된 PR이 남는다
 
 접미사 매칭 예시:
 

@@ -625,6 +625,27 @@ if ! command -v "$ORCA" > /dev/null; then
   exit 0
 fi
 
+# Orca는 탭에 보인 PR을 자리에 자동으로 붙인다. 자리를 반납한 뒤에도 남아 있으면 다음 작업
+# 카드에 이미 머지된 PR로 표시되므로 반납할 때 떼어 낸다. Jira 링크는 다음 작업을 시작할 때
+# start-worktree가 교체한다.
+pr_keys="$("$ORCA" reference list --worktree active --json 2>/dev/null | python3 -c '
+import json, sys
+try:
+    data = json.load(sys.stdin)
+except Exception:
+    sys.exit(0)
+for ref in (data.get("result") or {}).get("references") or []:
+    if ref.get("type") == "pr" and ref.get("key"):
+        print(ref["key"])
+' || true)"
+if [ -n "$pr_keys" ]; then
+  while IFS= read -r key; do
+    "$ORCA" reference remove --key "$key" --worktree active --json > /dev/null 2>&1 \
+      || warn "Orca에 연결된 PR 링크를 떼지 못했습니다: $key"
+  done <<< "$pr_keys"
+  info "Orca에 연결된 PR 링크를 뗐습니다."
+fi
+
 if "$ORCA" worktree set --worktree active --workspace-status completed --json > /dev/null 2>&1; then
   info "Orca 카드 상태를 completed로 넘겼습니다."
 else
