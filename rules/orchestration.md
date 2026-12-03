@@ -20,7 +20,7 @@
 | **Trivial** | 단일 파일, 위치 확정 ("이거 뭐야?", "X 어디있어?") | 직접 처리 |
 | **Exploratory** | 조사/이해 필요 ("X는 어떻게 동작해?", "Y 확인해봐") | Explore/Librarian 1~3개 병렬 |
 | **Evaluation** | 설계 판단 ("이 설계 맞아?", "어떻게 생각해?") | Oracle → 제안 → 사용자 확인 → 구현 필요 시 재분류 |
-| **Code Review** | 변경된 코드·PR 검토 요청 ("리뷰해줘", "코드 리뷰", "PR 리뷰해줘") | `review-by-agents` 스킬로 진입 |
+| **Code Review** | 변경된 코드·PR 검토 요청 ("리뷰해줘", "코드 리뷰", "PR 리뷰해줘") | `review-by-agents` 스킬로 진입. 리뷰 결과를 골라 자동 반영하거나 반복 반영하라는 요청("리뷰하고 알아서 반영해")은 `apply-agent-review` 스킬로 진입 |
 | **Design Task** | Figma URL, 디자인 조회/탐색, 디자인 시스템 검색, 시각 비교, FigJam 다이어그램, Code Connect 매핑 등 디자인 관련 요청 | Designer 스폰 |
 | **Explicit** | **단일 파일**, 명확한 지시 ("X에 Y 추가해", "Z 에러 수정해") | 직접 처리 |
 | **Mid-sized** | **2개 이상 파일** 수정, 중간 규모 ("로그인 기능 추가해") | 직접 처리 |
