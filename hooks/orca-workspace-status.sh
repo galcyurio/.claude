@@ -37,15 +37,26 @@ if [ "$target" = "resume" ]; then
   [ "$(cat "$cache_file" 2>/dev/null)" = "$MY_TURN_STATUS" ] || exit 0
 fi
 
+# 리뷰어에게 리뷰를 요청한 명령이 실행된 경우에만 리뷰 대기로 넘긴다. PR만 만들고 리뷰어를 지정하지 않았으면 넘기지 않는다.
+# 모든 Bash 호출에서 불리므로 로그를 남기기 전에 거른다.
+requests_review() {
+  # 명령을 &&·||·;·|·줄바꿈 단위로 나눠, gh로 시작하는 명령만 본다. 스크립트 본문에 문자열로 들어 있는 경우는 넘기지 않는다.
+  segments=$(printf '%s\n' "$1" | sed -e 's/&&/\n/g' -e 's/||/\n/g' -e 's/[;|]/\n/g' | sed -e 's/^[[:space:]]*//')
+  printf '%s\n' "$segments" | grep -Eq '^gh[[:space:]]+pr[[:space:]]+create(.*[[:space:]])?(--reviewer|-r)([[:space:]=]|$)' && return 0
+  printf '%s\n' "$segments" | grep -Eq '^gh[[:space:]]+pr[[:space:]]+edit(.*[[:space:]])?--add-reviewer([[:space:]=]|$)' && return 0
+  printf '%s\n' "$segments" | grep -E '^gh[[:space:]]+api[[:space:]].*requested_reviewers' | grep -Eq '(--method|-X)[[:space:]=]*POST' && return 0
+  return 1
+}
+
+if [ "$target" = "in-review" ]; then
+  command=$(printf '%s' "$payload" | jq -r '.tool_input.command // empty' 2>/dev/null)
+  requests_review "$command" || exit 0
+fi
+
 # 어떤 이벤트가 이 스크립트를 깨웠는지 추적한다.
 printf '%s target=%s payload=%s\n' "$(date +%T)" "$target" \
   "$(printf '%s' "$payload" | tr -d '\n' | cut -c1-200)" \
   >> "${TMPDIR:-/tmp}/orca-workspace-status.log" 2>/dev/null || :
-
-# PR을 만드는 명령이 실제로 실행된 경우에만 리뷰 대기로 넘긴다.
-if [ "$target" = "in-review" ]; then
-  printf '%s' "$payload" | grep -q 'gh pr create' || exit 0
-fi
 
 ORCA="${ORCA_CLI_COMMAND:-orca}"
 command -v "$ORCA" > /dev/null 2>&1 || exit 0
