@@ -398,7 +398,7 @@ is_idle_candidate() {
 }
 
 find_idle_worktree() {
-  local pool="$1" slot="${2:-}" main_wt wt ts cur
+  local pool="$1" slot="${2:-}" main_wt wt n cur
   main_wt="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
 
   # 스킬을 부른 자리가 그대로 후보 자격을 갖추면 다른 후보를 보지 않고 그 자리를 쓴다.
@@ -410,18 +410,18 @@ find_idle_worktree() {
     printf '%s' "$cur"; return
   fi
 
-  # 오래 쉰 자리부터 선점을 시도한다. 선점한 뒤에 자격을 다시 보는 이유는, 다른 실행이 그
+  # 번호가 작은 자리부터 선점을 시도한다. 선점한 뒤에 자격을 다시 보는 이유는, 다른 실행이 그
   # 자리에 작업 브랜치를 끊고 표시를 이미 지웠다면 처음 판정이 낡은 결과이기 때문이다.
-  while IFS=' ' read -r ts wt; do
+  while IFS=' ' read -r n wt; do
     [ -n "$wt" ] || continue
     claim_slot "$wt" || continue
     if is_idle_candidate "$wt" "$pool" "$slot" "$main_wt"; then printf '%s' "$wt"; return; fi
   done < <(
     git worktree list --porcelain | awk '/^worktree /{print $2}' | while IFS= read -r wt; do
       is_idle_candidate "$wt" "$pool" "$slot" "$main_wt" || continue
-      # 마지막 커밋 시각은 같은 브랜치를 문 worktree끼리 동일해 변별력이 없다.
-      # 디렉토리 mtime은 빌드 산출물 때문에 실제 사용 시점을 따라간다.
-      printf '%s %s\n' "$(stat -f %m "$wt" 2>/dev/null || echo 0)" "$wt"
+      n="${wt##*-}"
+      [[ "$n" =~ ^[0-9]+$ ]] || n=999999
+      printf '%s %s\n' "$n" "$wt"
     done | sort -n
   )
 }
