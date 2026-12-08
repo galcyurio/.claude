@@ -38,10 +38,14 @@ before를 먼저 설치하고, 설치가 끝나면 **바로 브랜치로 돌아�
 
 ```bash
 git checkout -q --detach <before-ref>
+git submodule update
 ./gradlew :app:installPrdQa --quiet
 git checkout -q <브랜치>
+git submodule update
 ./gradlew :app:installDevDebug --quiet
 ```
+
+checkout할 때마다 `git submodule update`로 서브모듈(`prnd-library` 등)을 그 ref의 포인터에 맞춘다. 이 단계를 빼면 두 ref의 라이브러리 포인터가 다를 때 before 빌드에 after의 라이브러리가 섞인다.
 
 앱은 패키지마다 런처 Activity를 찾아 `am start -n <패키지>/<Activity>`로 띄운다. debug 패키지에는 LeakCanary 런처도 함께 잡히므로 `monkey`로 띄우지 않는다.
 
@@ -53,11 +57,14 @@ adb shell cmd package query-activities -a android.intent.action.MAIN -c android.
 
 - 크래시가 나면 재설치를 반복하지 않는다. 스택과 `adb logcat -b events -d`의 `am_crash` 직전 Activity를 확인해, 변경과 무관한 base 쪽 회귀인지 먼저 가린다.
 - 무관한 회귀라면 사용자에게 보고하고 진행 방식을 묻는다. 로컬 임시 수정으로 우회하기로 했다면 before와 after 둘 다 같은 임시 수정을 얹어 빌드하고, 커밋하지 않으며, 녹화가 끝나면 `git restore --source=HEAD -- <파일>`로 원복한다.
+- 임시 수정을 얹은 채로 checkout을 할 수 있는 것은 그 파일이 두 ref에서 같을 때뿐이다. `git diff --quiet <before-ref> <브랜치> -- <파일>`로 먼저 확인한다. 파일이 다르면 checkout 전에 원복하고, checkout한 뒤 같은 수정을 다시 얹는다.
 - 증분 빌드에서 크래시가 안 났다는 사실을 정상의 근거로 삼지 않는다. 데이터에 따라 문제 화면을 지나치지 않았을 수 있다.
 
 ## 3. 시작 화면 맞추기
 
 앱 첫 화면은 서버의 초기 이동 규칙 때문에 빌드마다, 실행마다 달라질 수 있다. 런처 Activity를 `am start -n`으로 띄운 뒤 스크린샷으로 현재 화면을 확인하고, 다르면 뒤로 가기·목록 탭으로 대상 화면까지 직접 들어간다. 팝업이 뜨면 닫는다.
+
+시스템 보안 창(Google 계정 본인 인증, 생체 인증, 권한 요청 등)이 앱을 가리면 탭하거나 닫지 않는다. 계정이나 기기 보안에 관한 결정이므로 사용자에게 처리를 요청하고, 창이 사라진 뒤 스크린샷으로 다시 확인한 다음 진행한다.
 
 녹화 직전 화면은 두 빌드에서 **같은 스크롤 위치**여야 한다. 같은 `adb shell input swipe` 명령으로 맞추고, 두 스크린샷에서 탭할 요소의 y좌표가 같은지 확인한다.
 
