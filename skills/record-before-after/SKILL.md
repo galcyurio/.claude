@@ -23,18 +23,31 @@ argument-hint: "[before 기준 ref] [시나리오 설명]"
 - **after**는 현재 브랜치 HEAD, **before**는 그 브랜치가 올라탄 base 커밋(`git merge-base origin/<base> HEAD`)이다. 사용자가 ref를 지정하면 그것을 쓴다.
 - 시작 전에 `git status --short`가 비어 있는지 확인하고 현재 브랜치 이름을 기록한다. 변경이 있으면 커밋하거나 사용자에게 묻는다.
 - 두 빌드는 **같은 계정·같은 테스트 데이터**로 찍는다. 녹화 대상 화면에 닿는 데이터가 없으면 Windmill QA 플로우로 만들 수 있는지 사용자에게 확인한다. 계정의 진행 중 차량을 만료시키는 옵션은 켜지 않는다.
+- before(PrdQa)와 after(DevDebug)는 패키지가 달라 로그인 계정과 서버 설정을 따로 저장한다. 두 앱이 같은 서버에 같은 계정으로 로그인돼 있는지 화면으로 확인하고, 다르면 사용자에게 맞춰 달라고 요청한다.
 
 ## 2. 빌드 설치 순서
+
+before는 **PrdQa**, after는 **DevDebug**로 설치한다. 패키지가 달라(`<applicationId>.qa`, `<applicationId>.debug`) 두 앱이 기기에 함께 남으므로, 둘 다 설치한 뒤 녹화해도 된다.
+
+| 구분 | 소스 | 설치 태스크 | 패키지 |
+|---|---|---|---|
+| before | `<before-ref>` (detached) | `:app:installPrdQa` | `<applicationId>.qa` |
+| after | 현재 브랜치 | `:app:installDevDebug` | `<applicationId>.debug` |
 
 before를 먼저 설치하고, 설치가 끝나면 **바로 브랜치로 돌아온다.** detached 상태로 다른 작업을 이어가지 않는다.
 
 ```bash
 git checkout -q --detach <before-ref>
-./gradlew :app:installDevDebug --quiet
+./gradlew :app:installPrdQa --quiet
 git checkout -q <브랜치>
+./gradlew :app:installDevDebug --quiet
 ```
 
-after는 before 녹화가 끝난 뒤 브랜치에서 같은 태스크로 설치한다. 두 빌드는 같은 변종이어야 한다.
+앱은 패키지마다 런처 Activity를 찾아 `am start -n <패키지>/<Activity>`로 띄운다. debug 패키지에는 LeakCanary 런처도 함께 잡히므로 `monkey`로 띄우지 않는다.
+
+```bash
+adb shell cmd package query-activities -a android.intent.action.MAIN -c android.intent.category.LAUNCHER <패키지> | grep "name=" | grep -v Application
+```
 
 설치가 끝날 때마다 앱을 띄우고 `adb logcat -d -b crash`로 크래시를 확인한다(`adb logcat -b crash -c`로 먼저 비운다).
 
@@ -110,6 +123,8 @@ zsh <SKILL_DIR>/scripts/strip.sh <scratchpad>/compare.png "0.3 1.2 4.0 6.0 8.5 1
 | 두 영상을 각자 길이로 자름 | 나란히 재생하면 단계가 어긋난다 | `len`을 같게, `start`만 각자 맞춘다 |
 | 앱 실행 직후 화면을 확인하지 않고 녹화 | 빌드마다 다른 차량·다른 화면에서 시작한다 | 스크린샷으로 시작 화면을 대조한다 |
 | before 설치 후 detached 상태로 작업 계속 | 브랜치 밖에서 수정·커밋이 생긴다 | 설치 직후 브랜치로 돌아온다 |
+| before도 DevDebug로 설치 | after 설치가 before를 덮어써 앱을 오갈 수 없다 | before는 PrdQa, after는 DevDebug로 설치한다 |
+| 녹화할 때 패키지를 바꾸지 않음 | before 녹화에 after 앱이 찍힌다 | 3번에서 띄우는 패키지를 빌드마다 확인한다 |
 | 크래시에 재설치·clean을 반복 | 원인을 모른 채 시간만 쓴다 | crash·events 로그로 원인과 범위를 먼저 가린다 |
 | 우회용 임시 수정을 커밋하거나 원복을 빠뜨림 | 범위 밖 변경이 PR에 섞인다 | 커밋하지 않고 녹화 후 `git restore`로 원복한다 |
 | zsh에서 `"$START:end"`로 ffmpeg 필터 작성 | `:e` 수식어로 해석돼 필터 파싱이 실패한다 | `${START}`처럼 중괄호로 감싼다 (`finalize.sh` 사용) |
