@@ -29,6 +29,33 @@ payload=$(cat 2>/dev/null || printf '')
 # Orca가 관리하는 세션이 아니면 아무것도 하지 않는다.
 [ -n "${ORCA_WORKTREE_ID:-}" ] || exit 0
 
+# 훅을 띄운 claude 프로세스를 부모를 따라 올라가며 찾는다.
+agent_pid() {
+  pid=$PPID
+  for _ in 1 2 3 4; do
+    case "$(ps -o comm= -p "$pid" 2>/dev/null)" in
+      *claude) printf '%s' "$pid"; return 0 ;;
+    esac
+    pid=$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ')
+    [ -n "$pid" ] && [ "$pid" -gt 1 ] || return 1
+  done
+  return 1
+}
+
+# Bash 백그라운드 작업은 셸 스냅샷을 불러오는 claude의 자식 셸로 돈다. 턴이 끝난 시점에 남아 있으면 아직 실행 중이다.
+has_background_task() {
+  ap=$(agent_pid) || return 1
+  ps -axo ppid=,command= | awk -v p="$ap" '$1 == p && /shell-snapshots\/snapshot-/' | grep -q .
+}
+
+# 턴이 끝났어도 백그라운드 작업을 기다리는 중이면 사용자가 볼 차례가 아니다. 작업이 끝나 이어지는 턴이 마치면 그때 My turn으로 온다.
+if [ "$target" = "my-turn" ] \
+  && printf '%s' "$payload" | grep -Eq '"hook_event_name"[[:space:]]*:[[:space:]]*"Stop"' \
+  && has_background_task; then
+  target="in-progress"
+  status="in-progress"
+fi
+
 # 이 스크립트가 마지막으로 넣은 상태를 워크트리별로 기억한다.
 cache_dir="${TMPDIR:-/tmp}/orca-workspace-status"
 cache_file="$cache_dir/$(printf '%s' "$ORCA_WORKTREE_ID" | cksum | cut -d' ' -f1)"
