@@ -11,6 +11,10 @@
 #      - 메인에 .agent/가 없으면 .agent/specs/, .agent/plans/까지 함께 생성
 #      - worktree에 이미 .agent가 있으면 skip
 #      - spec/plan을 모든 worktree에서 공유하기 위함
+#   4. 메인의 .idea/detekt.xml을 worktree로 복사
+#      - Android Studio detekt 플러그인 설정(라이브러리 detekt.yml 등록)을 매번 다시 하지 않기 위함
+#      - 경로가 $PROJECT_DIR$ 기준이라 복사본이 그 worktree의 서브모듈을 가리킨다
+#      - 메인에 없거나 worktree에 이미 있으면 skip. IDE가 고쳐 쓰므로 symlink 대신 복사한다
 #
 # Idempotent: 같은 worktree 경로에 재실행해도 기존 항목을 덮어쓰지 않는다.
 # 서브모듈 초기화가 실패해도 .claude/ 초기화는 계속 진행한다.
@@ -63,7 +67,7 @@ echo ""
 # ─── 1. 서브모듈 초기화 ────────────────────────────────────
 SUBMODULE_RESULT="skip (.gitmodules 없음)"
 if [ -f "$MAIN_WORKTREE/.gitmodules" ]; then
-  echo "[1/3] 서브모듈 초기화..."
+  echo "[1/4] 서브모듈 초기화..."
   if git -C "$WORKTREE_PATH" submodule update --init --recursive; then
     SUBMODULE_RESULT="완료"
   else
@@ -72,7 +76,7 @@ if [ -f "$MAIN_WORKTREE/.gitmodules" ]; then
     echo "  수동 재시도: cd $WORKTREE_PATH && git submodule update --init --recursive" >&2
   fi
 else
-  echo "[1/3] 서브모듈: .gitmodules 없음, skip"
+  echo "[1/4] 서브모듈: .gitmodules 없음, skip"
 fi
 echo ""
 
@@ -99,7 +103,7 @@ else
     CLAUDE_RESULT="symlink 생성 → $MAIN_CLAUDE"
   fi
 fi
-echo "[2/3] .claude/: $CLAUDE_RESULT"
+echo "[2/4] .claude/: $CLAUDE_RESULT"
 echo ""
 
 # ─── 3. .agent/ symlink ────────────────────────────────────
@@ -125,7 +129,23 @@ else
     AGENT_RESULT="symlink 생성 → $MAIN_AGENT"
   fi
 fi
-echo "[3/3] .agent/: $AGENT_RESULT"
+echo "[3/4] .agent/: $AGENT_RESULT"
+echo ""
+
+# ─── 4. .idea/detekt.xml 복사 ──────────────────────────────
+MAIN_DETEKT="$MAIN_WORKTREE/.idea/detekt.xml"
+WORKTREE_DETEKT="$WORKTREE_PATH/.idea/detekt.xml"
+
+if [ ! -f "$MAIN_DETEKT" ]; then
+  DETEKT_RESULT="skip (메인에 .idea/detekt.xml 없음)"
+elif [ -e "$WORKTREE_DETEKT" ]; then
+  DETEKT_RESULT="이미 존재 (skip)"
+else
+  mkdir -p "$WORKTREE_PATH/.idea"
+  cp "$MAIN_DETEKT" "$WORKTREE_DETEKT"
+  DETEKT_RESULT="복사 ← $MAIN_DETEKT"
+fi
+echo "[4/4] .idea/detekt.xml: $DETEKT_RESULT"
 echo ""
 
 # ─── 결과 요약 ─────────────────────────────────────────────
@@ -133,6 +153,7 @@ echo "=== 결과 요약 ==="
 echo "서브모듈:            $SUBMODULE_RESULT"
 echo ".claude/:            $CLAUDE_RESULT"
 echo ".agent/:             $AGENT_RESULT"
+echo ".idea/detekt.xml:    $DETEKT_RESULT"
 
 echo ""
 echo "다음: cd $WORKTREE_PATH"
