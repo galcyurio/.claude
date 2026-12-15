@@ -1,0 +1,1 @@
+/Users/olaf/.android-ai-prompts/rules/common/string-resource.md
