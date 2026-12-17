@@ -1,6 +1,6 @@
 ---
-name: open-event-log
-description: 기기에서 앱이 보내는 애널리틱스 이벤트만 실시간으로 보는 Orca 터미널 탭이 필요할 때 사용한다. PRND 앱(헤이딜러·리볼트 등)의 debug 빌드가 대상이다. 사용자가 'open-event-log', '이벤트 로그 탭 열어', '이벤트 로그만 보여줘', '로그 이벤트만 찍는 탭', '애널리틱스 로그 탭', '이벤트 로그 다시 켜줘' 등을 요청하면 이 스킬을 사용한다. 기기 화면을 함께 띄우는 요청에는 `open-ws-scrcpy`를 이어서 사용한다.
+name: open-logcat
+description: 기기에서 앱이 보내는 애널리틱스 이벤트만 실시간으로 보는 Orca 터미널 탭이 필요할 때 사용한다. PRND 앱(헤이딜러·리볼트 등)의 debug 빌드가 대상이다. 사용자가 'open-logcat', '이벤트 로그 탭 열어', '이벤트 로그만 보여줘', '로그 이벤트만 찍는 탭', '애널리틱스 로그 탭', '이벤트 로그 다시 켜줘' 등을 요청하면 이 스킬을 사용한다. 기기 화면을 함께 띄우는 요청에는 `open-ws-scrcpy`를 이어서 사용한다.
 argument-hint: "[--restart] [기기 serial]"
 allowed-tools: Bash
 ---
@@ -16,7 +16,7 @@ allowed-tools: Bash
 3. 스크립트를 부른다.
 
 ```
-bash ~/.claude/skills/open-event-log/open-event-log.sh [--restart] [serial]
+bash ~/.claude/skills/open-logcat/open-logcat.sh [--restart] [serial]
 ```
 
 4. 종료 코드로 다음 행동을 정한다.

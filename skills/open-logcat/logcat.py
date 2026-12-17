@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """기기 logcat에서 애널리틱스 이벤트 블록만 출력한다.
 
-사용법: event-log.py <기기 serial>
+사용법: logcat.py <기기 serial>
 키: c 화면 지우기 · Ctrl-C 종료
 """
 import codecs
@@ -86,7 +86,7 @@ class EventLog:
 def main():
     args = sys.argv[1:]
     if not args:
-        print("사용법: event-log.py <기기 serial>", file=sys.stderr)
+        print("사용법: logcat.py <기기 serial>", file=sys.stderr)
         sys.exit(1)
     serial = args[0]
 

@@ -1,9 +1,9 @@
 #!/bin/bash
-# 사용법: open-event-log.sh [--restart] [기기 serial]
+# 사용법: open-logcat.sh [--restart] [기기 serial]
 set -euo pipefail
 
 TITLE="이벤트 로그"
-SCRIPT="$(cd "$(dirname "$0")" && pwd)/event-log.py"
+SCRIPT="$(cd "$(dirname "$0")" && pwd)/logcat.py"
 
 restart=false
 serial=""
