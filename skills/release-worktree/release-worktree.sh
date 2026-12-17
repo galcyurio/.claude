@@ -198,8 +198,8 @@ resolve_library_only_base() {
   rest="$(worktree_rest)"
   [ -n "$rest" ] || return 1
   # 에픽 자리(-HDA-23926-5)의 사본은 feature-base/...-5 처럼 끝 번호로만 끝나므로 그것도 받는다.
-  local num=""
-  case "$rest" in *-[0-9]|*-[0-9][0-9]) num="${rest##*-}" ;; esac
+  local num="" stem="" pri="" pn=0
+  case "$rest" in *-[0-9]|*-[0-9][0-9]) num="${rest##*-}"; stem="${rest%-*}" ;; esac
   while IFS=$'\t' read -r br up; do
     case "$up" in origin/*) ;; *) continue ;; esac
     case "$br" in
@@ -211,7 +211,16 @@ resolve_library_only_base() {
     [ "$(git rev-list --count "$branch" --not "origin/$up" 2>/dev/null || echo 1)" = 0 ] || continue
     cands="$cands $up"
     n=$((n + 1))
+    # 끝 번호만 맞은 develop-3 보다 자리 이름(HDA-24064)을 담은 feature-base/HDA-24064-...-3 이
+    # 이 자리의 사본이다. 라이브러리 PR base는 늘 develop이라 아래 선택에 맡기면 develop으로 간다.
+    if [ -n "$stem" ]; then
+      case "$br" in *"$stem"*) pri="$pri $up"; pn=$((pn + 1)) ;; esac
+    fi
   done < <(git for-each-ref --format='%(refname:short)%09%(upstream:short)' refs/heads/)
+  if [ "$pn" -gt 0 ]; then
+    cands="$pri"
+    n="$pn"
+  fi
 
   for c in $cands; do
     [ "$c" = "$lib_base" ] && { printf '%s' "$c"; return 0; }
@@ -294,6 +303,16 @@ else
         ""|[0-9]|[0-9][0-9]) ;;
         *) slot_candidate="${base_ref}-${rest}" ;;
       esac
+      # 에픽 자리(-HDA-24064-3)에 base가 develop으로 들어오면 develop-HDA-24064-3 을 만들게 된다.
+      # 그 에픽의 feature-base가 있으면 계열 슬롯이 아니므로 숫자 사본(develop-3)으로 보낸다.
+      if [ -n "$slot_candidate" ]; then
+        slot_stem="$rest"
+        case "$rest" in *-[0-9]|*-[0-9][0-9]) slot_stem="${rest%-*}" ;; esac
+        if [ -n "$(git for-each-ref --count=1 --format='%(refname)' \
+          "refs/heads/feature-base/${slot_stem}-*" "refs/remotes/origin/feature-base/${slot_stem}-*")" ]; then
+          slot_candidate=""
+        fi
+      fi
       ;;
   esac
 
