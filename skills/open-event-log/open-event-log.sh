@@ -1,16 +1,18 @@
 #!/bin/bash
-# 사용법: open-event-log.sh [--restart] [기기 serial]
+# 사용법: open-event-log.sh [--restart] [--filter <글자>] [기기 serial]
 set -euo pipefail
 
 TITLE="이벤트 로그"
-SCRIPT="$(cd "$(dirname "$0")" && pwd)/event-log.sh"
+SCRIPT="$(cd "$(dirname "$0")" && pwd)/event-log.py"
 
 restart=false
+filter=""
 serial=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --restart) restart=true; shift ;;
+    --filter) filter="$2"; shift 2 ;;
     -*) echo "[오류] 알 수 없는 옵션: $1" >&2; exit 1 ;;
     *) serial="$1"; shift ;;
   esac
@@ -64,6 +66,7 @@ for layout in json.load(sys.stdin)['result'].get('visualLayouts') or []:
 
 if [ -n "$existing" ] && ! $restart; then
   echo "탭: 기존 '$TITLE' 탭 재사용 (터미널 $existing)"
+  [ -n "$filter" ] && echo "안내: 기존 탭에는 --filter가 적용되지 않는다. 탭에서 f 키로 필터를 건다"
   exit 0
 fi
 
@@ -72,7 +75,7 @@ for handle in $existing; do
 done
 
 handle=$(orca terminal create --worktree active --title "$TITLE" \
-  --command "bash '$SCRIPT' '$serial'" --json \
+  --command "python3 -I '$SCRIPT' '$serial' --filter '$filter'" --json \
   | python3 -c "import json,sys; print(json.load(sys.stdin)['result']['terminal']['handle'])")
 
 if [ -n "$existing" ]; then
