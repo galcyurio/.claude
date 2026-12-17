@@ -676,27 +676,8 @@ if [ "$opt_no_close" = 1 ]; then
   exit 0
 fi
 
-handle="${ORCA_TERMINAL_HANDLE:-}"
-if [ -z "$handle" ] && [ -n "${ORCA_TAB_ID:-}" ]; then
-  handle="$("$ORCA" terminal list --worktree active --json 2>/dev/null | python3 -c '
-import json, os, sys
-tab = os.environ.get("ORCA_TAB_ID", "")
-leaf = os.environ.get("ORCA_PANE_KEY", "").split(":")[-1]
-try:
-    data = json.load(sys.stdin)
-except Exception:
-    sys.exit(0)
-for t in (data.get("result") or {}).get("terminals") or []:
-    if t.get("tabId") == tab and (not leaf or t.get("leafId") == leaf):
-        print(t.get("handle", ""))
-        break
-' || true)"
-fi
-
-if [ -z "$handle" ]; then
-  warn "터미널 핸들을 찾지 못해 탭을 닫지 못했습니다. 탭은 직접 닫아 주세요."
-  exit 0
-fi
-
-info "탭을 닫습니다: $handle"
-exec "$ORCA" terminal close --terminal "$handle" --tab --json
+# `terminal close --tab`은 탭만 닫고 Orca가 잡아 둔 잠든 에이전트 세션 기록은 남긴다. 그러면 다른
+# 작업이 이 자리를 깨울 때 Orca가 그 기록으로 `claude --resume`을 다시 실행해 반납한 세션이
+# 되살아난다. 반납하는 자리에는 남길 탭이 없으므로 자리 전체를 닫아 resume 기록까지 지운다.
+info "이 자리의 탭을 모두 닫습니다."
+exec "$ORCA" terminal close --worktree active --all --json

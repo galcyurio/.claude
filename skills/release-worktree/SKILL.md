@@ -44,7 +44,7 @@ ${CLAUDE_SKILL_DIR}/release-worktree.sh [<branch>] [플래그]
 6. 이 worktree에 쌓인 세션 이력(`.claude/projects/`)을 메인 저장소로 회수 (`cp -n`, 기존 파일은 덮어쓰지 않음)
 7. `git branch -d` (기본), 남은 머지 브랜치 목록 보고 또는 스윕 삭제. 최신화 전용 모드에서는 삭제를 건너뛴다
 8. **같은 이름의 작업 브랜치를 쓰는 다른 자리도 정리한다.** 한 이슈를 여러 앱에서 같은 브랜치 이름으로 작업했으면(`~/dev` 바로 아래 저장소의 worktree 중 그 브랜치를 체크아웃한 자리) 각 자리에서 이 스크립트를 `--sibling`으로 다시 불러 1~7단계를 똑같이 거친다. `--force`·`--stash`·`--force-delete`·`--sweep`은 그대로 넘기고, `--base`는 저장소마다 달라 넘기지 않는다. 형제 자리의 Orca 카드와 탭은 건드리지 않는다. 한 자리라도 중단하면 탭을 닫지 않고 남겨 결과를 보여 준다
-9. Orca가 자리에 붙인 PR·Jira 링크를 모두 뗀다(`orca reference remove`) → `orca worktree set --workspace-status completed` → `orca terminal close --tab`. Orca는 탭에 보인 PR을 자리에 자동으로 붙이고 붙은 Jira 이슈 제목을 카드 이름으로 보여 주므로, 떼지 않으면 base로 돌아간 카드가 끝난 작업의 이름과 머지된 PR을 그대로 달고 있다
+9. Orca가 자리에 붙인 PR·Jira 링크를 모두 뗀다(`orca reference remove`) → `orca worktree set --workspace-status completed` → `orca terminal close --worktree active --all`. 탭만 닫는 `--tab`은 Orca가 잡아 둔 잠든 에이전트 세션 기록을 남기므로, 다른 작업이 이 자리를 깨울 때 반납한 세션이 `claude --resume`으로 되살아난다. 그래서 자리의 탭을 모두 닫아 resume 기록까지 지운다. Orca는 탭에 보인 PR을 자리에 자동으로 붙이고 붙은 Jira 이슈 제목을 카드 이름으로 보여 주므로, 떼지 않으면 base로 돌아간 카드가 끝난 작업의 이름과 머지된 PR을 그대로 달고 있다
 
 접미사 매칭 예시:
 
@@ -98,6 +98,7 @@ ${CLAUDE_SKILL_DIR}/release-worktree.sh [<branch>] [플래그]
 ## 주의
 
 - **스크립트를 우회해 git 명령을 직접 실행하지 않는다.** 가드레일이 스크립트 안에 있다.
+- **반납하면 그 자리의 탭이 모두 닫힌다.** lg 같은 보조 탭도 함께 닫히므로, 남겨야 할 탭이 있으면 `--no-close`로 실행한다.
 - **성공 경로에서는 보고할 기회가 없다.** 탭이 닫히는 순간 이 세션이 끝나므로 스크립트 뒤에 아무것도 출력할 수 없다. 결과를 보여줘야 하는 상황이면 `--no-close`로 실행하고, 탭은 사용자가 닫도록 안내한다.
 - **절전(sleep) 전환은 orca CLI에 명령이 없어 범위 밖이다.** 필요하면 사용자가 사이드바에서 직접 절전한다.
 - **범위 밖은 손대지 않는다**: worktree 제거(`remove-worktree`), develop 반영(`merge-develop`), 서브모듈 포인터 변경(`git-submodule-update`), 무관한 stash 정리, reflog에 떠 있는 버려진 커밋 복구. 발견하면 보고만 한다.
