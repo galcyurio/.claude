@@ -534,6 +534,8 @@ elif [ -n "$target_worktree" ]; then
     # 작업 브랜치를 문 자리는 유휴 판정에서 빠지므로 여기서부터는 표시가 필요 없다.
     release_claims
     [ "$opt_library" = 0 ] || cut_library_branch "$target_worktree" "$base_ref" "$work_branch" "$pool_ref"
+    # 재사용한 자리도 카드 이름을 고정한다. 고정한 적 없는 자리는 붙인 Jira 제목을 그대로 보여 준다.
+    link_parent_worktree "$target_worktree" "$(parent_worktree_path "$pool_ref" "$slot_name")"
   elif [ "$opt_library" = 1 ]; then
     info "[dry-run] 라이브러리 서브모듈에도 $work_branch 를 끊습니다 (시작점: origin/$base_ref, origin/$pool_ref, origin/develop 중 처음 있는 것)"
   fi
