@@ -1,5 +1,5 @@
 #!/bin/sh
-# Orca 워크스페이스 카드 상태를 전이시킨다. 규칙 본문은 ~/.claude/rules/orca.md 를 따른다.
+# Orca 워크스페이스 카드 상태를 전이시킨다. 규칙 본문은 ~/.claude/references/orca-status.md 를 따른다.
 # usage: orca-workspace-status.sh <in-progress|my-turn|resume|in-review|completed|start> [--dry-run]
 #   my-turn  사용자가 볼 차례(턴 종료, 권한 승인·질문 대기)로 넘긴다
 #   start    세션이 열린 순간 Idle로 넘기되, My turn 카드는 그대로 둔다. Orca가 앱을 다시 열며 세션을 복원해도 볼 차례를 잃지 않게 한다
