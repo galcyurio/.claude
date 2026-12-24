@@ -249,11 +249,8 @@ def render_graph(issues, keys, crit):
         # 조회 못 한 blocker 도 그린다. 안 그리면 그래프가 실제보다 낙관적으로 보인다.
         ins = [name(b) for b in open_blockers(k)] + [
             link(b) + "(?)" for b in issues[k]["blocked_by"] if b not in issues]
-        lone = not outs and not issues[k]["blocked_by"] and not issues[k]["done"]
         if outs:
             head += " ───▶ " + ", ".join(outs)
-        elif lone:
-            head += " (고립)"
         rows = [head]
         if ins:
             rows.append("  - ▲ " + ", ".join(ins))
