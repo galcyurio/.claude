@@ -605,10 +605,10 @@ if [ "$orchestrator" = 1 ] && [ "$opt_move" = 0 ]; then
   spawn_prompt="$issue_key 작업을 시작한다. 작업 자리는 $target_worktree ($work_branch, base $base_ref)이고 $pick_reason.${library_note:+ $library_note.} 에픽 오케스트레이터 세션이 넘긴 인계 내용은 다음과 같다: $opt_handoff 착수 여부나 진행 방향을 다시 묻지 말고, 인계 내용대로 곧바로 작업에 들어간다."
   spawn_session "$target_worktree" "$tab_title" "$spawn_prompt" "$opt_dry_run" "[2/3]" "[3/3]"
   info "[3/3] 이 탭(오케스트레이터)은 그대로 둡니다.${library_note:+ $library_note}"
-  # 하위 세션이 일을 넘겨받았으니 오케스트레이터 카드는 Standby로 세워 둔다. 상태 훅은 Standby 카드를 옮기지 않는다.
+  # 하위 세션이 일을 넘겨받았으니 오케스트레이터 카드는 관제로 세워 둔다. 상태 훅은 관제 카드를 옮기지 않는다.
   if [ "$opt_dry_run" = 0 ] && [ -n "${ORCA_WORKTREE_ID:-}" ]; then
     "$ORCA" worktree set --worktree "id:$ORCA_WORKTREE_ID" --workspace-status status-5 --json > /dev/null 2>&1 \
-      || info "오케스트레이터 카드를 Standby로 옮기지 못했습니다."
+      || info "오케스트레이터 카드를 관제로 옮기지 못했습니다."
   fi
   exit 0
 fi
