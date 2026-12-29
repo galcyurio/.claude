@@ -8,7 +8,7 @@ Orca가 관리하는 세션에서는 카드 상태를 실제 진행 상황과 �
 
 - Idle은 지금 볼 필요가 없는 카드로, 아직 시작하지 않은 세션과 끝난 세션을 함께 담는다. 기존 Done 열의 id인 `completed`를 그대로 쓰고 이름만 Idle로 바꿨다.
 - My turn은 사용자가 볼 차례인 카드다. 턴이 끝나 결과를 확인할 때와 권한 승인·질문에 답해야 할 때를 함께 담는다. 보드에서 열을 추가할 때 만들어진 id `status-4`를 쓴다.
-- Standby는 확인을 마치고 세워 둔 카드다. 숲을 보는 오케스트레이션 세션처럼 턴이 끝나 확인만 하고 그대로 두는 세션을 사용자가 My turn에서 직접 옮겨 둔다. 훅은 이 열로 옮기지 않는다. 한 번 Standby에 둔 카드는 In review처럼 훅이 다른 열로 옮기지 않고, 볼 차례가 오면 사이드바에 읽지 않음 표시만 붙인다. 사용자가 그 세션에 다시 말을 걸었을 때만 예외로 옮긴다. id는 `status-5`다.
+- Standby는 확인을 마치고 세워 둔 카드다. 숲을 보는 오케스트레이션 세션처럼 턴이 끝나 확인만 하고 그대로 두는 세션을 사용자가 My turn에서 직접 옮겨 둔다. 훅은 이 열로 옮기지 않으며, 예외는 오케스트레이터가 `start-worktree`로 하위 세션을 띄운 경우다. 이때는 스크립트가 오케스트레이터 카드를 Standby로 옮긴다. 한 번 Standby에 둔 카드는 In review처럼 훅이 다른 열로 옮기지 않고, 볼 차례가 오면 사이드바에 읽지 않음 표시만 붙인다. 사용자가 그 세션에 다시 말을 걸었을 때만 예외로 옮긴다. id는 `status-5`다.
 
 | 시점 | 훅 이벤트 | status id | 보드 컬럼 |
 |---|---|---|---|
@@ -20,6 +20,7 @@ Orca가 관리하는 세션에서는 카드 상태를 실제 진행 상황과 �
 | 턴이 끝난 순간 | `Stop`, `StopFailure` | `status-4` | My turn |
 | 턴이 끝났지만 Bash 백그라운드 작업이 실행 중인 순간 | `Stop` | `in-progress` | In progress |
 | 리뷰어에게 리뷰를 요청한 직후(`gh pr create --reviewer`, `gh pr edit --add-reviewer`, `requested_reviewers` POST) | `PostToolUse` | `in-review` | In review |
+| 오케스트레이터가 하위 worktree에 새 세션을 띄운 직후 | `start-worktree.sh` | `status-5` | Standby |
 | 세션이 끝난 순간 | `SessionEnd` | `completed` | Idle |
 | 탭을 그대로 닫아 세션이 사라진 순간 | `SessionStart`에서 띄운 지킴이 | `completed` | Idle |
 
