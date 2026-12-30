@@ -360,7 +360,7 @@ PR 모드의 `gh pr diff`나 `npx difit`는 네트워크가 필요하므로 샌�
   - **현재 변경사항 모드**:
 
     ```bash
-    nohup <difit-command> HEAD <base> --merge-base --comment "$(cat <commentsFile>)" \
+    nohup bash ~/.claude/skills/review-by-self/detach.sh <difit-command> HEAD <base> --merge-base --comment "$(cat <commentsFile>)" \
       --clean --no-open --keep-alive --port <N> > <스크래치패드>/difit-<N>.log 2>&1 &
     ```
 
@@ -368,7 +368,7 @@ PR 모드의 `gh pr diff`나 `npx difit`는 네트워크가 필요하므로 샌�
 
     ```bash
     gh pr diff <PR-URL> > <스크래치패드>/pr.patch
-    nohup <difit-command> --comment "$(cat <commentsFile>)" --clean --no-open --keep-alive \
+    nohup bash ~/.claude/skills/review-by-self/detach.sh <difit-command> --comment "$(cat <commentsFile>)" --clean --no-open --keep-alive \
       --port <N> < <스크래치패드>/pr.patch > <스크래치패드>/difit-<N>.log 2>&1 &
     ```
 
@@ -378,7 +378,7 @@ PR 모드의 `gh pr diff`나 `npx difit`는 네트워크가 필요하므로 샌�
 
   ```bash
   DIFIT_PID=$(lsof -ti tcp:<N> -sTCP:LISTEN)
-  nohup bash ~/.claude/skills/review-by-self/difit-watchdog.sh <N> "$DIFIT_PID" "$PPID" >/dev/null 2>&1 &
+  nohup bash ~/.claude/skills/review-by-self/detach.sh bash ~/.claude/skills/review-by-self/difit-watchdog.sh <N> "$DIFIT_PID" "$PPID" >/dev/null 2>&1 &
   ```
 
 - 하니스 태스크를 남기지 않으므로 리뷰 결과를 출력하면 **그 턴이 완료 처리된다**. 서버는 detach된 채 사용자가 리뷰를 마칠 때까지 유지되고, 사용자가 반영을 요청하면 6-D에서 정리하며 그대로 세션이 닫히면 지킴이가 정리한다.

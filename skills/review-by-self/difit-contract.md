@@ -10,8 +10,8 @@
 
 ## 실행 — nohup detach (포그라운드 호출)
 
-- `nohup <difit-command> <인자…> > <스크래치패드>/difit-<N>.log 2>&1 &` 형태로 **평범한 포그라운드 Bash 호출 안에서 detach**한다. **하니스 백그라운드(`run_in_background`)를 쓰지 않는다.**
-- 이유: `run_in_background` + `--keep-alive`는 **끝나지 않는 하니스 태스크**를 남긴다. 그 잡이 exit하는 순간은 회수 후 우리가 kill할 때뿐이라, 리뷰가 준비된 뒤에도 `/tasks`·Tasks 패인에 계속 `running`으로 남아 **사용자가 리뷰 준비 완료를 인지할 수 없다**. `nohup … &`는 호출 셸이 끝나면 `PPID=1`로 재부모화돼 살아남으므로(실측: 호출 종료 후는 물론 **턴 경계를 넘긴 다음 턴에도** HTTP 200 · `comment get` 정상), 추적 태스크 없이 서버가 턴을 넘어 유지된다. `PGID`는 호출 셸 그룹에 남지만 그것 때문에 죽지는 않는다.
+- `nohup bash ~/.claude/skills/review-by-self/detach.sh <difit-command> <인자…> > <스크래치패드>/difit-<N>.log 2>&1 &` 형태로 **평범한 포그라운드 Bash 호출 안에서 detach**한다. **하니스 백그라운드(`run_in_background`)를 쓰지 않는다.**
+- 이유: `run_in_background` + `--keep-alive`는 **끝나지 않는 하니스 태스크**를 남긴다. 그 잡이 exit하는 순간은 회수 후 우리가 kill할 때뿐이라, 리뷰가 준비된 뒤에도 `/tasks`·Tasks 패인에 계속 `running`으로 남아 **사용자가 리뷰 준비 완료를 인지할 수 없다**. `nohup … &`는 호출 셸이 끝나면 `PPID=1`로 재부모화돼 살아남으므로(실측: 호출 종료 후는 물론 **턴 경계를 넘긴 다음 턴에도** HTTP 200 · `comment get` 정상), 추적 태스크 없이 서버가 턴을 넘어 유지된다. 단 `nohup`만 쓰면 `PGID`가 호출 셸 그룹에 남는데, Orca 봇 Chat은 약 30분 idle 뒤 claude를 내리면서 그 그룹을 함께 정리해 탭이 열려 있어도 difit가 꺼진다(2026-12-10 실측). 그래서 `detach.sh`로 띄운다. 처음에는 `setsid`로 그룹만 분리했지만, evict는 그룹·세션과 관계없이 Chat이 띄운 프로세스를 정리해 difit가 여전히 꺼졌다(2026-12-16~17 실측: `setsid`로 띄운 difit·python 서버·node 프로세스는 모두 꺼지고 launchd가 띄운 difit만 살아남음). 지금의 `detach.sh`는 명령을 `launchctl submit`으로 launchd에 맡긴다. 호출 시점의 환경 변수·작업 디렉토리·stdin 파일 리다이렉트·stdout 로그 파일을 그대로 넘기고, 명령이 끝나면 래퍼가 `launchctl remove`로 자기 잡을 지운다(submit 잡은 끝나면 launchd가 다시 띄우기 때문이다). 그래서 difit나 지킴이를 `kill`로 끄면 잡과 임시 파일(`~/.cache/difit-detach/`)도 함께 정리된다. stdin은 일반 파일일 때만 넘기며, 파이프는 넘길 수 없다.
 - **difit 자체 `--background` 플래그는 쓰지 않는다.** 실측으로 확인된 두 가지 결함이 있다:
   - `--background`는 자식을 `stdio: ['ignore', …]`로 spawn하고 **부모가 stdin을 읽기 전에** 넘긴다 → **stdin diff가 조용히 무시되고 `HEAD^..HEAD`로 대체된다.** 6파일 stdin diff를 파이프했는데 데몬은 2파일 리비전 diff(`b25d03b...1159a8e`)를 렌더했다. PR 모드가 **엉뚱한 diff를 리뷰하게 되므로 치명적**이다.
   - `--port`가 점유되면 stdout에 `Port <N> is busy, trying <N+1>...` 한 줄만 나오고 **JSON이 나오지 않아** URL·pid를 확정할 수 없다.
@@ -25,7 +25,7 @@
 
 `nohup … &`로 detach했으므로 difit는 **클로드 세션이 끝나도 혼자 계속 켜져 있다.** 하니스가 정리해 주지 않으므로, 리뷰 결과에 반영할 것이 없어 사용자가 곧바로 세션을 닫으려는 상황에서 **오직 서버를 끄게 하려고 "리뷰 완료"를 알려야 하는 불필요한 왕복**이 생긴다.
 
-그래서 difit를 띄운 직후 **이 세션을 감시하는 지킴이(`~/.claude/skills/review-by-self/difit-watchdog.sh`)를 함께 detach로 띄운다.** 세션이 사라지면 지킴이가 difit를 대신 종료한다.
+그래서 difit를 띄운 직후 **이 세션을 감시하는 지킴이(`~/.claude/skills/review-by-self/difit-watchdog.sh`)를 함께 detach로 띄운다.** 지킴이도 `detach.sh`로 띄워야 evict 뒤에 살아남는다. 세션이 사라지면 지킴이가 difit를 대신 종료한다.
 
 - Bash 도구가 실행하는 셸의 `$PPID`가 **이 세션의 `claude` 프로세스**다(실측: `ps -o pid,ppid,command -p $PPID` → `claude`, 그 위가 로그인 셸과 터미널 앱). 터미널 탭을 닫으면 이 프로세스가 사라진다.
 - **Orca 봇 Chat은 탭을 닫아도 `claude` 프로세스가 남는다**(2026-11-24 실측: 닫은 Chat의 difit가 계속 떠 있었다). `orca agent list`도 실행 중인 Chat을 계속 보여 주므로 신호가 되지 못한다. 열린 Chat 탭은 Orca DB(`$ORCA_USER_DATA_PATH/agent-session-domain.db`)의 `agent_session_tabs` 테이블에만 남으므로, 지킴이는 `ORCA_STRUCTURED_SESSION=1`이면 `ORCA_AGENT_SESSION_ID`가 이 테이블에서 연속 2회 빠졌을 때 Chat이 닫힌 것으로 본다(2.5초 간격이라 닫은 뒤 5초 안에 정리된다). 조회가 실패하면 판단을 보류한다.
@@ -33,7 +33,7 @@
 
 ```bash
 DIFIT_PID=$(lsof -ti tcp:<N> -sTCP:LISTEN)
-nohup bash ~/.claude/skills/review-by-self/difit-watchdog.sh <N> "$DIFIT_PID" "$PPID" >/dev/null 2>&1 &
+nohup bash ~/.claude/skills/review-by-self/detach.sh bash ~/.claude/skills/review-by-self/difit-watchdog.sh <N> "$DIFIT_PID" "$PPID" >/dev/null 2>&1 &
 ```
 
 - `$PPID`와 `$DIFIT_PID`는 **바깥 셸에서 전개**되어 감시 대상이 값으로 넘어간다.

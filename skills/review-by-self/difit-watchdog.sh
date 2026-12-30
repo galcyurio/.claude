@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # difit 지킴이: 세션이 끝나면 우리가 띄운 difit 서버를 대신 종료한다.
 #
-# 사용: nohup bash difit-watchdog.sh <port> <difit-pid> <claude-pid> >/dev/null 2>&1 &
+# 사용: nohup bash detach.sh bash difit-watchdog.sh <port> <difit-pid> <claude-pid> >/dev/null 2>&1 &
 #
 # 종료 조건 (먼저 오는 쪽)
 # - claude 프로세스가 사라짐: 터미널 탭을 닫거나 세션이 끝난 경우
