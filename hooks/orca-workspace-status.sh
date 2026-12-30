@@ -48,11 +48,18 @@ has_background_task() {
   ps -axo ppid=,command= | awk -v p="$ap" '$1 == p && /shell-snapshots\/snapshot-/' | grep -q .
 }
 
+# 백그라운드 서브에이전트는 claude 프로세스 안에서 돌아 자식 셸로 보이지 않으므로 Stop 페이로드의 background_tasks로 확인한다.
+has_background_agent() {
+  printf '%s' "$payload" \
+    | jq -e 'any(.background_tasks[]?; .type == "subagent" and .status == "running")' > /dev/null 2>&1
+}
+
 # 턴이 끝났어도 백그라운드 작업을 기다리는 중이면 사용자가 볼 차례가 아니다. 작업이 끝나 이어지는 턴이 마치면 그때 확인 필요로 온다.
+# 사용자가 말을 건 것이 아니므로 in-progress와 구분해, In review와 관제 카드는 옮기지 않는다.
 if [ "$target" = "my-turn" ] \
   && printf '%s' "$payload" | grep -Eq '"hook_event_name"[[:space:]]*:[[:space:]]*"Stop"' \
-  && has_background_task; then
-  target="in-progress"
+  && { has_background_task || has_background_agent; }; then
+  target="waiting"
   status="in-progress"
 fi
 

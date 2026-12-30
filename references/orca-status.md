@@ -18,7 +18,7 @@ Orca가 관리하는 세션에서는 카드 상태를 실제 진행 상황과 �
 | 질문을 띄우기 직전 | `PreToolUse`(`AskUserQuestion`) | `status-4` | 확인 필요 |
 | 권한·질문에 답해 도구가 실행된 직후 | `PostToolUse` | `in-progress` | In progress |
 | 턴이 끝난 순간 | `Stop`, `StopFailure` | `status-4` | 확인 필요 |
-| 턴이 끝났지만 Bash 백그라운드 작업이 실행 중인 순간 | `Stop` | `in-progress` | In progress |
+| 턴이 끝났지만 Bash 백그라운드 작업이나 서브에이전트가 실행 중인 순간 | `Stop` | `in-progress` | In progress |
 | 리뷰어에게 리뷰를 요청한 직후(`gh pr create --reviewer`, `gh pr edit --add-reviewer`, `requested_reviewers` POST) | `PostToolUse` | `in-review` | In review |
 | 오케스트레이터가 하위 worktree에 새 세션을 띄운 직후 | `start-worktree.sh` | `status-5` | 관제 |
 | 세션이 끝난 순간 | `SessionEnd` | `completed` | Idle |
