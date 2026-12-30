@@ -146,6 +146,7 @@ dispatch_bot() {  # $1 묶음키, $2 공백으로 이은 url. 성공하면 0
   IFS=$'\t' read -r col chat <<< "$(session_of "$key")"
   if [ "$col" = chat ] && [ -n "$chat" ] && orca orchestration send --to "bot:$BOT" --chat "$chat" --type handoff \
       --subject "$title" --body "$body" >/dev/null 2>&1; then
+    orca bot chats open "$chat" --bot "$BOT" >/dev/null 2>&1 || log "  $key 기존 Chat 탭 열기 실패"
     log "  $key → 기존 Chat $urls"; return 0
   fi
   out=$(orca orchestration send --to "bot:$BOT" --chat new --type handoff --subject "$title" --body "$body" --json 2>&1) \
