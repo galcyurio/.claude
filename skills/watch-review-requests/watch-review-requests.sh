@@ -200,6 +200,8 @@ dispatch() {
 check() {
   local reqs total new=0 sent=0
   : > "$DEFERRED"   # 못 보낸 요청은 매번 다시 시도하므로 사유도 매번 새로 쓴다
+  # PC 를 껐다 켜서 꺼진 difit 를, Chat 탭이 열려 있는 리뷰만 같은 내용으로 다시 띄운다
+  [ -z "$BOT" ] || bash ~/.claude/skills/review-by-self/difit-restore.sh 2>&1 | while IFS= read -r l; do log "  $l"; done
   if ! reqs=$(fetch_requests 2>&1); then
     log "확인 실패: $(printf '%s' "$reqs" | head -1)"; return
   fi
